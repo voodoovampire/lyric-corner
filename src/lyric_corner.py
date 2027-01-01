@@ -270,6 +270,9 @@ def icon(name, size):
     elif name == "full":
         for x, y, a, b in ((24, 24, 1, 1), (136, 24, -1, 1), (24, 136, 1, -1), (136, 136, -1, -1)):
             d.line((x + a * 36, y, x, y, x, y + b * 36), fill=c, width=13, joint="curve")
+    elif name == "shrink":
+        for x, y, a, b in ((62, 62, -1, -1), (98, 62, 1, -1), (62, 98, -1, 1), (98, 98, 1, 1)):
+            d.line((x + a * 36, y, x, y, x, y + b * 36), fill=c, width=13, joint="curve")
     elif name == "camera":
         d.rounded_rectangle((12, 42, 148, 134), 18, outline=c, width=12); d.ellipse((54, 62, 106, 114), outline=c, width=12)
         d.rectangle((56, 26, 104, 44), fill=c)
@@ -326,6 +329,9 @@ class Card:
         w, h = self.saved.get("size2", [round(880 * k), round(500 * k)])
         sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
         x, y = self.saved.get("pos2", [sw - w - round(24 * k), sh - h - round(64 * k)])
+        if w > sw * .95 and h > sh * .9:  # an older version could save the full-screen size as the widget's
+            w, h = round(880 * k), round(500 * k)
+            x, y = sw - w - round(24 * k), sh - h - round(64 * k)
         w, h = min(w, sw), min(h, sh)
         root.geometry(f"{w}x{h}+{x}+{y}")
         self.view = self.saved.get("view", "landsat")
@@ -334,7 +340,7 @@ class Card:
         self.font = ("Segoe UI", px(19), "bold")
         sizes = {"play": 24, "pause": 24, "next": 18, "prev": 18, "eye": 20, "eye closed": 20, "save": 20, "look": 20}
         self.icons = {n: icon(n, round(sizes.get(n, 15) * k)) for n in (
-            "play", "pause", "next", "prev", "minimize", "close", "full", "camera", "account", "look", "save", "eye", "eye closed")}
+            "play", "pause", "next", "prev", "minimize", "close", "full", "shrink", "camera", "account", "look", "save", "eye", "eye closed")}
         # background
         self.art = self.scene_image = self.scene_want = self.accent = self.thumb = None
         self.drift, self.awake, self.moved_at, self.mouse, self.readout = (0, 0), True, time.monotonic() + 4, None, ""
@@ -348,8 +354,8 @@ class Card:
         self.head = skin.Strip(self, round(42 * k), self.draw_head); self.head.pack(fill="x")
         chip = lambda *a, **o: skin.Chip(self.head, *a, **o)
         chip(self.close, image=self.icons["close"], tip="Close", box=False)
-        chip(self.minimize, image=self.icons["minimize"], tip="Minimize", box=False)
-        chip(self.full_screen, image=self.icons["full"], tip="Full screen", box=False)
+        self.minimize_button = chip(self.minimize, image=self.icons["minimize"], tip="Minimize", box=False)
+        self.full_button = chip(self.full_screen, image=self.icons["full"], tip="Full screen", box=False)
         self.look_button = chip(self.look_menu, image=self.icons["look"], tip="Frame, background and ambient mode", box=False)
         self.view_button = chip(self.next_view, text=VIEWS[self.view], tip="Change how lyrics are shown")
         self.style_button = chip(self.style_menu, text="Style", tip="Change the animation style")
@@ -383,7 +389,7 @@ class Card:
         self.canvas.pack(fill="both", expand=True)
         on_letter = lambda: self.canvas.find_withtag("current&&photo") or self.canvas.find_withtag("current&&line")
         self.canvas.bind("<Double-Button-1>", lambda e: None if on_letter() else self.full_screen())
-        self.canvas.bind("<Button-1>", lambda e: self.grab(None if on_letter() else e))
+        self.canvas.bind("<Button-1>", lambda e: (self.full and self.root.focus_force(), self.grab(None if on_letter() else e)))
         self.canvas.bind("<B1-Motion>", lambda e: self.start and self.move(e))
         self.canvas.bind("<Configure>", lambda e: (self.layout(), self.paint_scene(), self.paint_frame()))
         self.canvas.bind("<MouseWheel>", self.wheel)
@@ -446,6 +452,8 @@ class Card:
 
     def minimize(self):
         """Windows can only minimize a window that has a normal frame, so lend it one until it is back."""
+        if self.full:  # first back to the widget; a second click minimizes it
+            return self.full_screen()
         self.place = self.root.geometry()
         self.minimized = True
         self.root.overrideredirect(False)
@@ -465,11 +473,18 @@ class Card:
         if not self.full:
             self.place = self.root.geometry()
             x, y, w, h = monitor_of(self.root)
+            if self.root.winfo_width() > w * .95 and self.root.winfo_height() > h * .9:
+                wide, high = round(880 * self.k), round(500 * self.k)  # already that large: go back to the usual size
+                self.place = f"{wide}x{high}+{x + w - wide - round(24 * self.k)}+{y + h - high - round(64 * self.k)}"
             self.root.geometry(f"{w}x{h}+{x}+{y}")
             self.root.focus_force()  # so that Esc reaches this window
         else:
             self.root.geometry(self.place)
         self.full = not self.full
+        self.full_button["image"] = self.icons["shrink" if self.full else "full"]
+        self.full_button.tip = self.minimize_button.tip = "Back to the widget"
+        if not self.full:
+            self.full_button.tip, self.minimize_button.tip = "Full screen", "Minimize"
         self.round_corners()
         if self.full:
             self.root.after(300, self.full_hint)
