@@ -61,6 +61,8 @@ The song and its position come from Windows' own media controls. Everything is d
 
 ## Run from source
 
+On Windows, **START HERE** in the project folder builds the app and installs it. To run the code directly:
+
 ```
 pip install -r requirements.txt
 python src/lyric_corner.py

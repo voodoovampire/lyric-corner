@@ -172,7 +172,7 @@ compile(out, "Lyric Corner.pyw", "exec")
 dist.mkdir(exist_ok=True)
 (dist / "Lyric Corner.pyw").write_text(out, "utf-8", newline="\n")
 with zipfile.ZipFile(dist / "lyric-corner-app.zip", "w", zipfile.ZIP_DEFLATED) as z:
-    starter = (src / "START HERE.bat").read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+    starter = (ROOT / "START HERE.bat").read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
     z.writestr("START HERE.bat", starter)
     z.write(dist / "Lyric Corner.pyw", "app.pyw")
 print("Built", *(p.name for p in sorted(dist.iterdir())))
