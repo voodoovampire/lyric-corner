@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+dist/
+# made by the app in the user's home folder; never commit these
+.lyric-corner*
+setup-log.txt
